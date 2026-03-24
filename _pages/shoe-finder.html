@@ -1,0 +1,523 @@
+---
+layout: single
+title: "Global Shoe Finder"
+permalink: /shoe-finder/
+author_profile: false
+---
+
+<div class="shoe-finder-app">
+  <p class="intro">
+    Pick as many filters as you want (or skip categories), then get best-fit shoe recommendations with reasons tailored to you.
+  </p>
+
+  <div id="filter-sections"></div>
+
+  <div class="actions">
+    <button id="recommend-btn" class="btn btn--primary">Find My Shoes</button>
+    <button id="reset-btn" class="btn">Reset Filters</button>
+  </div>
+
+  <div id="results" class="results"></div>
+</div>
+
+<style>
+  .shoe-finder-app { max-width: 1100px; margin: 0 auto; }
+  .intro { margin-bottom: 1rem; font-size: 1.05rem; }
+  .filter-group {
+    border: 1px solid #d8dde5;
+    border-radius: 10px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    background: #fbfdff;
+  }
+  .filter-group h3 { margin: 0 0 0.35rem; }
+  .filter-group .hint { margin: 0 0 0.75rem; color: #556; font-size: 0.9rem; }
+  .chip-grid { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .chip {
+    border: 1px solid #b7c3d0;
+    border-radius: 999px;
+    padding: 0.42rem 0.7rem;
+    background: #fff;
+    cursor: pointer;
+    font-size: 0.88rem;
+  }
+  .chip.selected { background: #0077cc; color: white; border-color: #0077cc; }
+  .chip.skip { border-style: dashed; }
+  .chip.other { border-color: #9155dd; color: #6224b0; }
+  .actions { display: flex; gap: 0.6rem; margin: 1rem 0 1.4rem; }
+  .results { display: grid; gap: 1rem; }
+  .result-card {
+    border: 1px solid #d3dae3;
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 3px 10px rgba(9, 30, 66, 0.06);
+    background: white;
+  }
+  .result-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+  .shoe-name { margin: 0; }
+  .score { font-size: 0.9rem; color: #244; }
+  .img-wrap { margin: 0.7rem 0; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #f7fafc; }
+  .img-wrap img { display: block; width: 100%; height: auto; }
+  .colorways { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.55rem; }
+  .swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid #98a2b3;
+    display: inline-block;
+  }
+  .reasons { margin: 0.45rem 0 0.65rem 1.1rem; }
+  .meta { margin: 0; font-size: 0.9rem; color: #445; }
+</style>
+
+<script>
+  const categories = [
+    {
+      key: "injuryPain",
+      title: "Injuries & Pain Support",
+      hint: "Select any issues you want your shoes to help with.",
+      options: ["Plantar fasciitis", "Knee pain", "Shin splints", "Achilles pain", "Metatarsal pain", "Ankle instability", "Low back pain"]
+    },
+    {
+      key: "feel",
+      title: "Shoe Feel",
+      hint: "How should the shoe feel underfoot?",
+      options: ["Soft/plush", "Balanced", "Firm/responsive", "Highly cushioned", "Ground feel", "Bouncy energy return"]
+    },
+    {
+      key: "activity",
+      title: "Primary Activities",
+      hint: "You can select multiple activities.",
+      options: ["Road running", "Trail running", "Track workouts", "Walking", "Gym/training", "Basketball", "Hiking", "Standing all day", "Daily casual", "Recovery"]
+    },
+    {
+      key: "budget",
+      title: "Budget",
+      hint: "Pick one or several price bands.",
+      options: ["Under $90", "$90-$130", "$130-$180", "$180+"]
+    },
+    {
+      key: "climate",
+      title: "Climate & Conditions",
+      hint: "Match weather and surface conditions.",
+      options: ["Hot/humid", "Cold", "Rain/wet", "Dry climate", "Snow/slush", "All-season"]
+    },
+    {
+      key: "style",
+      title: "Style & Aesthetic",
+      hint: "Choose the look you prefer.",
+      options: ["Minimal", "Bold", "Retro", "Modern", "Streetwear", "Performance-only"]
+    },
+    {
+      key: "terrain",
+      title: "Terrain / Surface",
+      hint: "Where will you mostly use them?",
+      options: ["Pavement", "Track", "Treadmill", "Gravel", "Technical trails", "Indoor court", "Mixed terrain"]
+    },
+    {
+      key: "fit",
+      title: "Fit Preferences",
+      hint: "Dial in comfort and shape.",
+      options: ["Wide toe box", "Snug race fit", "Accommodates orthotics", "High arch support", "Flat-foot friendly", "Heel lock security"]
+    },
+    {
+      key: "drop",
+      title: "Heel-to-Toe Drop",
+      hint: "Foot strike preference and loading.",
+      options: ["Zero/low drop (0-4mm)", "Mid drop (5-8mm)", "High drop (9mm+)"]
+    }
+  ];
+
+  const shoes = [
+    {
+      name: "Nimbus Glide 12",
+      brand: "Aether",
+      price: 170,
+      injuryPain: ["Plantar fasciitis", "Knee pain", "Low back pain"],
+      feel: ["Soft/plush", "Highly cushioned"],
+      activity: ["Road running", "Walking", "Standing all day"],
+      budget: ["$130-$180"],
+      climate: ["All-season", "Dry climate"],
+      style: ["Modern", "Performance-only"],
+      terrain: ["Pavement", "Treadmill"],
+      fit: ["High arch support", "Heel lock security", "Accommodates orthotics"],
+      drop: ["High drop (9mm+)"],
+      blurb: "Premium cushioning and smooth transitions for high-mileage comfort.",
+      colorways: [["#111827", "#22d3ee", "#e5e7eb"], ["#f97316", "#1f2937", "#fff7ed"], ["#6d28d9", "#e0e7ff", "#334155"]]
+    },
+    {
+      name: "TerraClaw X",
+      brand: "RidgeLine",
+      price: 145,
+      injuryPain: ["Ankle instability", "Shin splints"],
+      feel: ["Firm/responsive", "Balanced"],
+      activity: ["Trail running", "Hiking"],
+      budget: ["$130-$180"],
+      climate: ["Rain/wet", "Cold", "All-season"],
+      style: ["Performance-only", "Bold"],
+      terrain: ["Technical trails", "Gravel", "Mixed terrain"],
+      fit: ["Heel lock security", "Accommodates orthotics"],
+      drop: ["Mid drop (5-8mm)"],
+      blurb: "Aggressive grip and stable platform for rough terrain confidence.",
+      colorways: [["#064e3b", "#d97706", "#ecfccb"], ["#1f2937", "#ef4444", "#d1d5db"], ["#78350f", "#fde68a", "#1f2937"]]
+    },
+    {
+      name: "CourtPulse Pro",
+      brand: "Vertex",
+      price: 160,
+      injuryPain: ["Achilles pain", "Ankle instability", "Knee pain"],
+      feel: ["Firm/responsive", "Bouncy energy return"],
+      activity: ["Basketball", "Gym/training"],
+      budget: ["$130-$180"],
+      climate: ["All-season"],
+      style: ["Bold", "Streetwear"],
+      terrain: ["Indoor court"],
+      fit: ["Heel lock security", "Snug race fit"],
+      drop: ["Mid drop (5-8mm)"],
+      blurb: "Explosive court performance with ankle-focused support geometry.",
+      colorways: [["#111827", "#f43f5e", "#f9fafb"], ["#0f172a", "#a3e635", "#e2e8f0"], ["#1e1b4b", "#facc15", "#f3f4f6"]]
+    },
+    {
+      name: "DailyEase Walk",
+      brand: "CloudStep",
+      price: 95,
+      injuryPain: ["Plantar fasciitis", "Metatarsal pain", "Low back pain"],
+      feel: ["Balanced", "Soft/plush"],
+      activity: ["Walking", "Daily casual", "Standing all day"],
+      budget: ["$90-$130"],
+      climate: ["Hot/humid", "All-season"],
+      style: ["Minimal", "Retro"],
+      terrain: ["Pavement", "Treadmill"],
+      fit: ["Wide toe box", "Flat-foot friendly", "Accommodates orthotics"],
+      drop: ["High drop (9mm+)"],
+      blurb: "Comfort-first everyday walker with pressure relief and roomy fit.",
+      colorways: [["#fafaf9", "#0f172a", "#d6d3d1"], ["#334155", "#f1f5f9", "#94a3b8"], ["#78350f", "#fef3c7", "#1f2937"]]
+    },
+    {
+      name: "AeroSwift Elite",
+      brand: "Aether",
+      price: 240,
+      injuryPain: ["Shin splints"],
+      feel: ["Bouncy energy return", "Firm/responsive"],
+      activity: ["Road running", "Track workouts"],
+      budget: ["$180+"],
+      climate: ["Dry climate", "All-season"],
+      style: ["Modern", "Performance-only"],
+      terrain: ["Pavement", "Track"],
+      fit: ["Snug race fit", "Heel lock security"],
+      drop: ["Mid drop (5-8mm)"],
+      blurb: "Race-day super shoe tuned for fast turnover and efficient propulsion.",
+      colorways: [["#ffffff", "#fb7185", "#0f172a"], ["#0ea5e9", "#082f49", "#f0f9ff"], ["#4f46e5", "#e0e7ff", "#111827"]]
+    },
+    {
+      name: "TrailSoft 9",
+      brand: "Nomad",
+      price: 120,
+      injuryPain: ["Knee pain", "Ankle instability"],
+      feel: ["Balanced", "Highly cushioned"],
+      activity: ["Trail running", "Hiking", "Walking"],
+      budget: ["$90-$130"],
+      climate: ["Rain/wet", "All-season"],
+      style: ["Modern", "Minimal"],
+      terrain: ["Gravel", "Mixed terrain", "Technical trails"],
+      fit: ["Wide toe box", "Heel lock security"],
+      drop: ["Mid drop (5-8mm)"],
+      blurb: "Soft trail cushioning with reliable traction for mixed routes.",
+      colorways: [["#14532d", "#93c5fd", "#ecfeff"], ["#1f2937", "#10b981", "#e5e7eb"], ["#713f12", "#84cc16", "#f7fee7"]]
+    },
+    {
+      name: "ZeroFlow Natural",
+      brand: "GroundForm",
+      price: 110,
+      injuryPain: ["Metatarsal pain"],
+      feel: ["Ground feel", "Firm/responsive"],
+      activity: ["Walking", "Gym/training", "Daily casual"],
+      budget: ["$90-$130"],
+      climate: ["Hot/humid", "Dry climate"],
+      style: ["Minimal", "Streetwear"],
+      terrain: ["Pavement", "Treadmill"],
+      fit: ["Wide toe box", "Flat-foot friendly"],
+      drop: ["Zero/low drop (0-4mm)"],
+      blurb: "Foot-shaped design for natural movement and everyday versatility.",
+      colorways: [["#111827", "#e5e7eb", "#f8fafc"], ["#7c2d12", "#fdba74", "#fafaf9"], ["#1d4ed8", "#dbeafe", "#0f172a"]]
+    },
+    {
+      name: "StormShield GTX",
+      brand: "RidgeLine",
+      price: 185,
+      injuryPain: ["Ankle instability", "Achilles pain"],
+      feel: ["Balanced", "Firm/responsive"],
+      activity: ["Hiking", "Trail running"],
+      budget: ["$180+", "$130-$180"],
+      climate: ["Rain/wet", "Snow/slush", "Cold"],
+      style: ["Performance-only", "Modern"],
+      terrain: ["Technical trails", "Mixed terrain"],
+      fit: ["Heel lock security", "Accommodates orthotics"],
+      drop: ["High drop (9mm+)"],
+      blurb: "Weatherproof trail protection with supportive chassis and grippy outsole.",
+      colorways: [["#0b1120", "#38bdf8", "#f1f5f9"], ["#3f3f46", "#f97316", "#e4e4e7"], ["#14532d", "#a3e635", "#f7fee7"]]
+    },
+    {
+      name: "FlexTrain Studio",
+      brand: "Vertex",
+      price: 85,
+      injuryPain: ["Low back pain"],
+      feel: ["Ground feel", "Balanced"],
+      activity: ["Gym/training", "Daily casual"],
+      budget: ["Under $90"],
+      climate: ["Hot/humid", "All-season"],
+      style: ["Minimal", "Modern"],
+      terrain: ["Indoor court", "Treadmill"],
+      fit: ["Flat-foot friendly", "Wide toe box"],
+      drop: ["Zero/low drop (0-4mm)"],
+      blurb: "Stable low-profile trainer for lifting, circuits, and studio work.",
+      colorways: [["#111827", "#f8fafc", "#22c55e"], ["#1e293b", "#fb7185", "#e2e8f0"], ["#fafaf9", "#0f172a", "#a3a3a3"]]
+    },
+    {
+      name: "RecoverFoam Slide-Run",
+      brand: "CloudStep",
+      price: 75,
+      injuryPain: ["Plantar fasciitis", "Achilles pain", "Metatarsal pain"],
+      feel: ["Soft/plush", "Highly cushioned"],
+      activity: ["Walking", "Recovery", "Daily casual"],
+      budget: ["Under $90"],
+      climate: ["Hot/humid", "Dry climate"],
+      style: ["Streetwear", "Minimal"],
+      terrain: ["Pavement", "Indoor court"],
+      fit: ["Wide toe box", "High arch support"],
+      drop: ["High drop (9mm+)"],
+      blurb: "Recovery-focused cushioning that eases pressure after long activity days.",
+      colorways: [["#ffffff", "#0ea5e9", "#0284c7"], ["#171717", "#f5f5f5", "#525252"], ["#fef3c7", "#d97706", "#7c2d12"]]
+    },
+    {
+      name: "UrbanMotion Knit",
+      brand: "Nomad",
+      price: 130,
+      injuryPain: ["Low back pain", "Knee pain"],
+      feel: ["Balanced", "Bouncy energy return"],
+      activity: ["Walking", "Standing all day", "Daily casual"],
+      budget: ["$90-$130"],
+      climate: ["Hot/humid", "All-season"],
+      style: ["Streetwear", "Modern"],
+      terrain: ["Pavement", "Mixed terrain"],
+      fit: ["Accommodates orthotics", "Heel lock security"],
+      drop: ["Mid drop (5-8mm)"],
+      blurb: "City-ready knit upper with all-day comfort and springy ride.",
+      colorways: [["#111827", "#a78bfa", "#f5f3ff"], ["#0f766e", "#99f6e4", "#ecfeff"], ["#7f1d1d", "#fca5a5", "#fef2f2"]]
+    },
+    {
+      name: "Alpine Trek High",
+      brand: "PeakWard",
+      price: 210,
+      injuryPain: ["Ankle instability", "Knee pain"],
+      feel: ["Firm/responsive", "Highly cushioned"],
+      activity: ["Hiking"],
+      budget: ["$180+"],
+      climate: ["Cold", "Snow/slush", "Rain/wet"],
+      style: ["Retro", "Performance-only"],
+      terrain: ["Technical trails", "Mixed terrain"],
+      fit: ["Heel lock security", "Accommodates orthotics"],
+      drop: ["High drop (9mm+)"],
+      blurb: "High-cut mountain shoe built for protection, grip, and pack-carrying support.",
+      colorways: [["#1f2937", "#ef4444", "#fef2f2"], ["#422006", "#f59e0b", "#fffbeb"], ["#0f172a", "#93c5fd", "#eff6ff"]]
+    },
+    {
+      name: "Marathon Guard 4E",
+      brand: "StrideLab",
+      price: 140,
+      injuryPain: ["Plantar fasciitis", "Metatarsal pain", "Shin splints"],
+      feel: ["Balanced", "Highly cushioned"],
+      activity: ["Road running", "Walking"],
+      budget: ["$130-$180"],
+      climate: ["All-season", "Rain/wet"],
+      style: ["Performance-only", "Minimal"],
+      terrain: ["Pavement", "Treadmill"],
+      fit: ["Wide toe box", "Accommodates orthotics", "Flat-foot friendly"],
+      drop: ["High drop (9mm+)"],
+      blurb: "Supportive stability trainer in wide fit for long-run reliability.",
+      colorways: [["#0f172a", "#10b981", "#ecfeff"], ["#9f1239", "#fecdd3", "#fff1f2"], ["#312e81", "#a5b4fc", "#eef2ff"]]
+    }
+  ];
+
+  const state = Object.fromEntries(categories.map(c => [c.key, new Set()]));
+
+  const sectionsContainer = document.getElementById("filter-sections");
+  const resultsContainer = document.getElementById("results");
+
+  function renderFilters() {
+    sectionsContainer.innerHTML = "";
+
+    categories.forEach(category => {
+      const section = document.createElement("section");
+      section.className = "filter-group";
+
+      const selected = state[category.key];
+
+      section.innerHTML = `
+        <h3>${category.title}</h3>
+        <p class="hint">${category.hint}</p>
+        <div class="chip-grid" data-key="${category.key}">
+          ${category.options.map(option => `<button class="chip ${selected.has(option) ? "selected" : ""}" type="button" data-option="${option}">${option}</button>`).join("")}
+          <button class="chip skip" type="button" data-skip="true">Skip ${category.title}</button>
+          <button class="chip other" type="button" data-other="true">+ Other</button>
+        </div>
+      `;
+
+      sectionsContainer.appendChild(section);
+    });
+  }
+
+  function generateShoeSvg(colors) {
+    const [c1, c2, c3] = colors;
+    const svg = `
+      <svg xmlns='http://www.w3.org/2000/svg' width='800' height='420' viewBox='0 0 800 420'>
+        <rect width='800' height='420' fill='#f8fafc'/>
+        <ellipse cx='420' cy='318' rx='235' ry='54' fill='#cbd5e1'/>
+        <path d='M145 250 C230 250, 290 190, 385 208 C455 222, 565 246, 632 265 L688 283 C702 287, 712 297, 714 311 C717 332, 702 346, 678 346 L284 346 C243 346, 199 330, 175 309 L139 277 Z' fill='${c1}'/>
+        <path d='M248 242 C309 196, 378 193, 434 204 C487 214, 553 234, 610 255 L562 273 C522 259, 470 245, 429 237 C372 227, 315 230, 267 260 Z' fill='${c2}'/>
+        <rect x='256' y='297' width='386' height='34' rx='17' fill='${c3}'/>
+        <path d='M325 251 L533 283' stroke='#e2e8f0' stroke-width='8' stroke-linecap='round'/>
+        <path d='M300 265 L509 297' stroke='#e2e8f0' stroke-width='8' stroke-linecap='round'/>
+      </svg>
+    `;
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  }
+
+  function matchScore(shoe) {
+    let score = 0;
+    const reasons = [];
+
+    categories.forEach(({ key, title }) => {
+      const picks = [...state[key]].filter(v => !v.startsWith("Other:"));
+      const others = [...state[key]].filter(v => v.startsWith("Other:"));
+      if (!picks.length && !others.length) return;
+
+      const overlap = picks.filter(option => (shoe[key] || []).includes(option));
+      if (overlap.length) {
+        score += overlap.length * 2;
+        reasons.push(`${title}: matches ${overlap.join(", ")}.`);
+      }
+
+      if (others.length) {
+        reasons.push(`${title}: includes custom request(s) ${others.map(v => v.replace("Other:", "")).join(", ")} for manual review.`);
+      }
+    });
+
+    if (shoe.price <= 90 && state.budget.has("Under $90")) score += 1;
+    if (shoe.price > 180 && state.budget.has("$180+")) score += 1;
+
+    return { score, reasons };
+  }
+
+  function renderResults() {
+    const ranked = shoes
+      .map(shoe => ({ shoe, ...matchScore(shoe) }))
+      .sort((a, b) => b.score - a.score)
+      .filter(item => item.score > 0)
+      .slice(0, 8);
+
+    if (!ranked.length) {
+      resultsContainer.innerHTML = "<p>No strong matches yet. Try selecting a few filters to get personalized recommendations.</p>";
+      return;
+    }
+
+    resultsContainer.innerHTML = "";
+
+    ranked.forEach((item, idx) => {
+      const card = document.createElement("article");
+      card.className = "result-card";
+      const initialIdx = 0;
+      const shoe = item.shoe;
+
+      card.innerHTML = `
+        <div class="result-head">
+          <h4 class="shoe-name">${idx + 1}. ${shoe.brand} ${shoe.name}</h4>
+          <span class="score">Match score: ${item.score}</span>
+        </div>
+        <p>${shoe.blurb}</p>
+        <div class="img-wrap"><img alt="${shoe.name} colorway preview" src="${generateShoeSvg(shoe.colorways[initialIdx])}" data-color-idx="0" /></div>
+        <div class="colorways">
+          <button class="chip prev-color" type="button">◀ Colorway</button>
+          <button class="chip next-color" type="button">Colorway ▶</button>
+          <span class="color-label">1 / ${shoe.colorways.length}</span>
+          <span class="swatch" style="background:${shoe.colorways[0][0]}"></span>
+          <span class="swatch" style="background:${shoe.colorways[0][1]}"></span>
+          <span class="swatch" style="background:${shoe.colorways[0][2]}"></span>
+        </div>
+        <ul class="reasons">
+          ${item.reasons.slice(0, 5).map(reason => `<li>${reason}</li>`).join("")}
+        </ul>
+        <p class="meta"><strong>Price:</strong> $${shoe.price} • <strong>Best for:</strong> ${shoe.activity.join(", ")} • <strong>Terrain:</strong> ${shoe.terrain.join(", ")}</p>
+      `;
+
+      const img = card.querySelector("img");
+      const label = card.querySelector(".color-label");
+      const swatches = card.querySelectorAll(".swatch");
+
+      function updateColorway(newIdx) {
+        const colors = shoe.colorways[newIdx];
+        img.src = generateShoeSvg(colors);
+        img.dataset.colorIdx = String(newIdx);
+        label.textContent = `${newIdx + 1} / ${shoe.colorways.length}`;
+        swatches[0].style.background = colors[0];
+        swatches[1].style.background = colors[1];
+        swatches[2].style.background = colors[2];
+      }
+
+      card.querySelector(".prev-color").addEventListener("click", () => {
+        const current = Number(img.dataset.colorIdx);
+        const next = (current - 1 + shoe.colorways.length) % shoe.colorways.length;
+        updateColorway(next);
+      });
+
+      card.querySelector(".next-color").addEventListener("click", () => {
+        const current = Number(img.dataset.colorIdx);
+        const next = (current + 1) % shoe.colorways.length;
+        updateColorway(next);
+      });
+
+      resultsContainer.appendChild(card);
+    });
+  }
+
+  sectionsContainer.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement)) return;
+
+    const key = target.closest(".chip-grid")?.dataset.key;
+    if (!key) return;
+
+    if (target.dataset.skip) {
+      state[key].clear();
+      renderFilters();
+      return;
+    }
+
+    if (target.dataset.other) {
+      const val = window.prompt("Add another preference for this category:");
+      if (val && val.trim()) state[key].add(`Other:${val.trim()}`);
+      renderFilters();
+      return;
+    }
+
+    const option = target.dataset.option;
+    if (!option) return;
+
+    if (state[key].has(option)) {
+      state[key].delete(option);
+    } else {
+      state[key].add(option);
+    }
+    renderFilters();
+  });
+
+  document.getElementById("recommend-btn").addEventListener("click", renderResults);
+
+  document.getElementById("reset-btn").addEventListener("click", () => {
+    Object.values(state).forEach(set => set.clear());
+    renderFilters();
+    resultsContainer.innerHTML = "";
+  });
+
+  renderFilters();
+</script>

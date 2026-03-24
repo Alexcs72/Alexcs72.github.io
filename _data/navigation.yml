@@ -11,7 +11,10 @@ main:
     
   - title: "Products"
     url: /portfolio/
-        
+
+  - title: "Shoe Finder App"
+    url: /shoe-finder/
+
   - title: "News"
     url: /year-archive/
     
